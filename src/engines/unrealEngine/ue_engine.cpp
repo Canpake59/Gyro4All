@@ -214,15 +214,52 @@ View* base_view(const Scene& s) {
     return g_views.front().active_list >= 0 ? nullptr : &g_views.front();
 }
 
+// A view's ActiveWhen= conditions (ue_profile.hpp): 1 = all hold now, 0 = one doesn't, -1 = one can't be read (the
+// object is missing, or it has no such property). The verdict is logged when it changes.
+int active_when_holds(View& v, const Scene& s) {
+    int held = 1;
+    std::string why;
+    for (PauseCondition& c : v.active_when) {
+        const ue::Obj o = resolve_path(c.object, s);
+        double value = 0;
+        if (!o || !ue::read_number(o, c.property.c_str(), value)) {
+            held = -1;
+            why = c.text + (o ? " can't be read (no such number, bool or object property)" : " can't be read (path not found)");
+            break;
+        }
+        if (!c.holds(value)) {
+            held = 0;
+            why = c.text + std::format(" is false (value {:g})", value);
+            break;
+        }
+    }
+    if (held != v.active_when_state) {
+        v.active_when_state = held;
+        if (held == 1) log("camera: view '%s' active (ActiveWhen holds)", v.label.c_str());
+        else if (held == 0) log("camera: view '%s' inactive (ActiveWhen: %s)", v.label.c_str(), why.c_str());
+        else log("camera: view '%s': ActiveWhen: %s, chosen by how the camera answers the gyro meanwhile",
+                 v.label.c_str(), why.c_str());
+    }
+    return held;
+}
+
 // The view the gyro turns: the base view, or the Match=Camera view for the same view target that the camera follows
-// now (core/camera_match.hpp).
+// now. A Match=Camera view with ActiveWhen= is decided by its conditions at once, every frame; the others (and one
+// whose conditions can't be read right now) take turns with the base view (core/camera_match.hpp), judged by how the
+// camera answers the gyro.
 View* active_view(const Scene& s, View* base) {
     if (!base) return nullptr;
     std::vector<uint32_t> members = {base->id};
-    for (const View& v : g_views)
-        if (v.match_camera && (v.view_target_class.empty() || ue::is_a(s.view_target, v.view_target_class.c_str())))
-            members.push_back(v.id);
+    View* decided = nullptr;
+    for (View& v : g_views) {
+        if (!v.match_camera || !(v.view_target_class.empty() || ue::is_a(s.view_target, v.view_target_class.c_str())))
+            continue;
+        const int held = v.active_when.empty() ? -1 : active_when_holds(v, s);
+        if (held < 0) members.push_back(v.id);
+        else if (held == 1 && !decided) decided = &v;
+    }
     View* view = find_view(g_match.select(members));
+    if (decided) return decided;
     return view ? view : base;
 }
 
@@ -750,6 +787,10 @@ public:
         g_base = base_view(s);
         g_view = active_view(s, g_base);
         if (g_view) diagnostics(*g_view, s);
+        // Match=Camera views' Watch=/Dump= run while they aren't the active view too, so a flag that tells when their
+        // camera takes over (for ActiveWhen=) can be seen changing on both sides of the switch.
+        for (View& v : g_views)
+            if (&v != g_view && v.match_camera && (v.dump || !v.watch.empty())) diagnostics(v, s);
         const uint32_t view_id = g_view ? g_view->id : 0;
         const std::string target = ue::name_of(ue::class_of(s.view_target));
         // Logged for the base view; switches between Match=Camera views are logged by camera_match_frame.

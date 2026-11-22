@@ -422,6 +422,23 @@ void test_load_views() {
     CHECK(has_views(path));
 }
 
+void test_load_active_when() {
+    std::puts("profile: ActiveWhen= on a Match=Camera view parses its conditions, bad ones are skipped");
+    const std::wstring path = temp_profile(L"active_when");
+    write_file(path,
+               "[Gyro4All]\r\nViews=Clamp\r\n\r\n"
+               "[View.Clamp]\r\nId=2\r\nMatch=Camera\r\nObject=Camera.@SBZClampCameraRotationModifier\r\nOffsets=0x68\r\n"
+               "ActiveWhen=Camera.@SBZClampCameraRotationModifier.Alpha > 0.5, Camera.@SBZClampCameraRotationModifier.Bad ~ 1,"
+               " Camera.@SBZClampCameraRotationModifier.bActive\r\n");
+    const std::vector<View> views = load_views(path);
+    const View* clamp = by_id(views, 2);
+    CHECK(clamp && clamp->active_when.size() == 2);
+    CHECK(clamp && clamp->active_when[0].property == "Alpha" && clamp->active_when[0].op == PauseCondition::Op::Gt &&
+          clamp->active_when[0].value == 0.5 && clamp->active_when[0].object.size() == 2);
+    CHECK(clamp && clamp->active_when[1].property == "bActive" && clamp->active_when[1].op == PauseCondition::Op::NonZero);
+    CHECK(views.size() == 2 && views[0].active_when.empty());
+}
+
 void test_load_active_list_views() {
     std::puts("profile: ActiveList views (one camera object per mode) load without ViewTargetClass or Match");
     const std::wstring path = temp_profile(L"active_list");
@@ -2157,6 +2174,7 @@ int main() {
     test_fov_conversion();
     test_load_missing();
     test_load_views();
+    test_load_active_when();
     test_load_active_list_views();
     test_load_function_view();
     test_update_rotation_shape();

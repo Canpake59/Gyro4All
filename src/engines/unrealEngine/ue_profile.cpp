@@ -59,6 +59,12 @@ void load_view_extras(View& v, const std::wstring& path, const wchar_t* section)
     const std::string own_fov = ini(path, section, L"ZoomReferenceFOV");
     v.zoom_reference_fov =
         std::atof((own_fov.empty() ? ini(path, settings::kSection, L"ZoomReferenceFOV") : own_fov).c_str());
+    for (const std::string& item : split(ini(path, section, L"ActiveWhen"), ',')) {
+        PauseCondition c;
+        std::string error;
+        if (parse_pause_condition(item, c, error)) v.active_when.push_back(std::move(c));
+        else log("profile: view %s ActiveWhen '%s' ignored: %s", v.key.c_str(), item.c_str(), error.c_str());
+    }
     for (const std::string& item : split(ini(path, section, L"OnGyro"), ',')) {
         const size_t colon = item.find(':');
         if (colon == std::string::npos) continue;
@@ -149,6 +155,12 @@ std::vector<View> load_views(const std::wstring& path) {
         log("  view %u '%s' target=%s%s object=%s rotation=%s parent=%u", v.id, v.label.c_str(), target.c_str(),
             v.match_camera ? " match=camera" : "", object.empty() ? "(default)" : object.c_str(), where.c_str(), v.parent);
     }
+    for (const View& v : views)
+        if (!v.active_when.empty()) {
+            std::string text;
+            for (const PauseCondition& c : v.active_when) text += (text.empty() ? "" : ", ") + c.text;
+            log("  view %u active when: %s%s", v.id, text.c_str(), v.match_camera ? "" : " (ignored: needs Match=Camera)");
+        }
     for (const View& v : views)
         if (!v.on_gyro.empty() || !v.watch.empty() || v.dump)
             log("  view %u extras: %zu OnGyro write(s), %zu watch(es), dump=%d", v.id, v.on_gyro.size(), v.watch.size(), v.dump);

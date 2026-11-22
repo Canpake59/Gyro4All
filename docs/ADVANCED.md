@@ -703,6 +703,13 @@ uses `Match=Camera` instead:
 - If no view of the group moves the camera (a cutscene, or a camera held at a yaw limit), the view the camera followed
   last is used and the group waits 2 s before trying again: `camera: no view of this camera follows the gyro`.
 - A view whose object doesn't exist right now (the modifier only exists during the action) is skipped at once.
+- **`ActiveWhen=` (optional, instant switching):** when the game has a readable flag for the camera change, list it
+  in the PauseConditions= syntax (`Root.Sub...Property`, optionally `== != < <= > >=` and a value; several are
+  separated by commas and must all hold). The view is then used exactly while they hold, and the base view
+  otherwise, every frame, gyro or not: no turn is lost on either side of the switch. While a condition can't be read
+  (object missing, wrong name) the view is chosen as above. Log: `camera: view '<view>' active (ActiveWhen holds)` /
+  `inactive (ActiveWhen: ...)`. To find the flag, `Watch=` and `Dump=1` on a `Match=Camera` view also run while it
+  isn't the active view. PAYDAY 3: `ActiveWhen=Camera.@SBZClampCameraRotationModifier.CurrentIndex>=0` (-1 outside an action).
 - Each `Match=Camera` view has its own tab in the settings panel, starting with the settings of view 1. ADS, ALT_ADS
   and OTHER also apply to the `Match=Camera` views of the default view.
 

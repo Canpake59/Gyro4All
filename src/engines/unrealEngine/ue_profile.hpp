@@ -8,6 +8,26 @@
 
 namespace gyro4all::unreal {
 
+// PauseConditions= ([Gyro4All] of the profile): states of the game that count as a pause (the gyro stops, as the stick
+// does), for scripted scenes the engine can't tell from play. A comma-separated list; the gyro pauses while any holds:
+//   PauseConditions=Pawn.CharacterMovement.MovementMode==5, PC.bCinematicMode
+// Each is Root.Sub...Property (Root = PC, Pawn, Camera or ViewTarget, steps as in Object=), alone (the value is true or
+// non-zero) or followed by == != < <= > >= and a number, true or false. The property is a bool, a number, a byte or
+// enum (its value as a number) or an object (1 when set).
+struct PauseCondition {
+    enum class Op { NonZero, Eq, Ne, Lt, Le, Gt, Ge };
+    std::string text;                 // as written (trimmed), for the log
+    std::vector<std::string> object;  // Root.Sub... (the object holding the property)
+    std::string property;
+    Op op = Op::NonZero;
+    double value = 0;
+    // runtime (ue_engine.cpp)
+    uintptr_t missing_class = 0;  // root class whose path couldn't be read, logged once per class
+    bool held = false;
+
+    bool holds(double v) const;
+};
+
 // A gameplay view from the game profile. The default view (id 1) turns the PlayerController's
 // ControlRotation; other views add the deltas to a rotator property of the camera view target.
 // Any view can name another object (Object=Root.Sub..., Root = PC, Pawn, Camera or ViewTarget; each Sub is an
@@ -20,6 +40,14 @@ struct View {
     // (see core/camera_match.hpp). For games that turn the same view target's camera through different rotations,
     // e.g. PAYDAY 3: ControlRotation in normal play, a camera modifier's clamped rotation during some actions.
     bool match_camera = false;
+    // ActiveWhen= (with Match=Camera): conditions in the PauseConditions= syntax (Root.Sub...Property, optionally
+    // == != < <= > >= and a value), all of which must hold. While they hold this view is used at once, and otherwise
+    // the base view, every frame, without waiting for the gyro to be ignored or rewritten (core/camera_match.hpp is
+    // skipped for this view). For games whose camera change has a readable flag (PAYDAY 3: the clamp modifier's
+    // state), so that switching costs no gyro at all. While a condition can't be read (the object is missing, a wrong
+    // property name), the view takes turns with the base view as without ActiveWhen.
+    std::vector<PauseCondition> active_when;
+    int active_when_state = 2;  // runtime: last verdict, 1 / 0 / -1 (active_when_holds; 2 = none yet, logged on change)
     std::string property;           // rotator property on the view object ("" = ControlRotation)
     std::vector<std::string> object;  // path to the view object (empty = PC for the default view, else ViewTarget)
     std::vector<int32_t> offsets;     // raw rotator offsets in the view object (instead of Property)
@@ -88,26 +116,6 @@ bool has_views(const std::wstring& path);
 // The default view first, then every valid view in Views= (invalid ones are logged and skipped). A missing file gives
 // the default view alone.
 std::vector<View> load_views(const std::wstring& path);
-
-// PauseConditions= ([Gyro4All] of the profile): states of the game that count as a pause (the gyro stops, as the stick
-// does), for scripted scenes the engine can't tell from play. A comma-separated list; the gyro pauses while any holds:
-//   PauseConditions=Pawn.CharacterMovement.MovementMode==5, PC.bCinematicMode
-// Each is Root.Sub...Property (Root = PC, Pawn, Camera or ViewTarget, steps as in Object=), alone (the value is true or
-// non-zero) or followed by == != < <= > >= and a number, true or false. The property is a bool, a number, a byte or
-// enum (its value as a number) or an object (1 when set).
-struct PauseCondition {
-    enum class Op { NonZero, Eq, Ne, Lt, Le, Gt, Ge };
-    std::string text;                 // as written (trimmed), for the log
-    std::vector<std::string> object;  // Root.Sub... (the object holding the property)
-    std::string property;
-    Op op = Op::NonZero;
-    double value = 0;
-    // runtime (ue_engine.cpp)
-    uintptr_t missing_class = 0;  // root class whose path couldn't be read, logged once per class
-    bool held = false;
-
-    bool holds(double v) const;
-};
 
 // Parses one condition. False with `error` set for an empty text, a path without a root and a property, an unknown
 // root, a character a path can't have, a missing value or one that isn't a number, true or false.
