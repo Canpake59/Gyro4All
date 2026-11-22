@@ -470,6 +470,11 @@ void widgets(float s) {
          "Up Down Left Right Touchpad. Applies on save.");
     ImGui::SameLine();
     text_setting("GyroOffButtons", "Comma-separated (e.g. Triangle)");
+    checkbox("Gyro off while the right stick is used", "GyroOffRightStick");
+    if (ImGui::IsItemHovered())
+        ImGui::SetTooltip("GyroOffRightStick: while the right stick is pushed, the gyro stops turning the camera\n"
+                          "and only the stick aims; the gyro comes back as soon as the stick is released.\n"
+                          "Applies on save.");
 
     section("Controller emulation", s);
     ImGui::AlignTextToFramePadding();
