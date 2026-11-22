@@ -114,6 +114,10 @@ constexpr uint64_t kPassMs = 200;
 // buttons, like the sensitivity profiles.
 std::vector<int> g_off_buttons;
 bool g_off_held = false;
+// GyroOffRightStick=1: the gyro doesn't turn the camera while the right stick is pushed past 0.3 (the stick alone aims
+// then, as in games whose own gyro yields to the stick). Decided from last frame's stick, like GyroOffButtons.
+bool g_off_stick_setting = false;
+bool g_off_stick = false;
 bool g_long_press = false;         // GL_HOST_LONG_PRESS_BLOCKING declared (longpress.cpp, applied by xinput/nativepad)
 std::vector<uint32_t> g_registered;  // engine view ids registered with GyroLib (tabs in the panel)
 // Mouse look (Raw Input reaching the game's main thread): counts like the right stick for the engine's camera checks.
@@ -639,6 +643,16 @@ void load_off_buttons(const char* why) {
         } else {
             log("settings: GyroOffButtons: unknown button '%s'", name.c_str());
         }
+    const bool off_stick = settings::get(L"GyroOffRightStick", 0) != 0;
+    static bool stick_loaded = false;
+    if (!stick_loaded || off_stick != g_off_stick_setting) {
+        if (stick_loaded || off_stick)
+            log("settings: GyroOffRightStick=%d (%s) (%s)", int(off_stick),
+                off_stick ? "no gyro while the right stick is pushed" : "the gyro and the right stick add up", why);
+        stick_loaded = true;
+        g_off_stick_setting = off_stick;
+        g_off_stick = false;
+    }
     static bool loaded = false;
     if (loaded && buttons == g_off_buttons) return;  // logged at start and on a change only
     loaded = true;
@@ -1533,7 +1547,7 @@ void frame() {
     // Menus: some games (Cronos) show no cursor in gamepad menus, so pause and "no gameplay view" count too
     // (automatic "menus only" calibration needs it).
     host.menu_open = !f.in_game || f.cursor || f.paused || !view;
-    host.camera_allowed = view && !f.cursor && !g_off_held && !settings_open;
+    host.camera_allowed = view && !f.cursor && !g_off_held && !g_off_stick && !settings_open;
     // Log every change of whether the gyro may turn the camera, with the reason, so a gyro that "suddenly stops"
     // can be matched to a cursor, a pause or a lost view at that exact moment.
     {
@@ -1542,6 +1556,7 @@ void frame() {
                            : f.cursor  ? "off: mouse cursor shown"
                            : f.paused  ? "off: game paused"
                            : g_off_held ? "off: a GyroOffButtons button held"
+                           : g_off_stick ? "off: right stick pushed (GyroOffRightStick)"
                                        : "on";
         static std::string last_gate;
         if (last_gate != gate) {
@@ -1602,6 +1617,15 @@ void frame() {
         if (!held) off_since = 0;
         else if (!off_since) off_since = now_ns;
         g_off_held = held && now_ns - off_since >= kPassMs * 1'000'000;
+    }
+    {
+        bool available = false;
+        g_off_stick = g_off_stick_setting && host::right_stick_moving(&available);
+        static bool warned = false;
+        if (g_off_stick_setting && !available && pad && !warned) {
+            warned = true;
+            log("settings: GyroOffRightStick: GyroLib doesn't report this controller's right stick: no effect");
+        }
     }
     const bool aim_gameplay = default_view && host.camera_allowed && host.focused && !f.paused && !neutral;
     update_sensitivity_profiles(pad, aim_gameplay);

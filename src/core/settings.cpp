@@ -81,6 +81,8 @@ const char kCoreSettings[] =
     "; Buttons that, held +200 ms, stop the gyro until released (e.g. a weapon wheel held open), comma-separated.\r\n"
     ";     Same names as the sensitivity profiles below. Example: Y (Triangle)\r\n"
     ";GyroOffButtons=\r\n"
+    "; GyroOffRightStick=1: no gyro while the right stick is pushed (the stick aims alone then). Applies on save.\r\n"
+    ";GyroOffRightStick=0\r\n"
     "\r\n"
     "\r\n"
     "; Zoom compensation: switch \"Adapt to Zoom\" on in the F10 panel's main tab and the gyro slows down as the game\r\n"
