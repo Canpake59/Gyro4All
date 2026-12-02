@@ -10,6 +10,7 @@
 #include "perf.hpp"
 #include "overlay.hpp"
 #include "settings.hpp"
+#include "update.hpp"
 
 #include <windows.h>
 
@@ -461,6 +462,7 @@ void attach(HMODULE self, bool late) {
     gyro4all::hooks::init(engine.module_prefix(stem), engine.inline_hooks() || late);
     gyro4all::host_configure(engine);
     gyro4all::overlay::install(data_dir + L"\\gyrolib.ini", late);
+    gyro4all::update::start();  // removes what a previous update replaced; checks GitHub for a newer release
     g_session = instance;
     g_legacy_session = legacy;
     g_install_dir = lower(dir);

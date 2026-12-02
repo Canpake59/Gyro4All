@@ -87,8 +87,14 @@ More:
 
 #### Update
 
-Extract the new zip over the old files and overwrite. Your settings (`gyrolib.ini`, `Gyro4All.ini`)
-are kept.
+When a game starts, Gyro4All checks GitHub for a newer release. If there is one, a notice says so: open the
+settings panel (`F10`), then the Gyro4All settings (the cog), and click **Update** under *Updates*. The release is
+downloaded, checked against its published SHA-256 and installed; **restart the game** to use it. Your settings
+(`gyrolib.ini`, `Gyro4All.ini`) are kept, and a shipped profile you changed is kept in
+`Gyro4All\profiles\backup-v<old version>`. *Skip this version* hides the notice until the next release;
+`UpdateCheck=0` in `Gyro4All\Gyro4All.ini` turns the check off. Each game folder updates its own copy.
+
+By hand: extract the new zip over the old files and overwrite. Your settings are kept the same way.
 
 #### Uninstall
 

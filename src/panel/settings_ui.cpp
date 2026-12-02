@@ -26,6 +26,7 @@
 #include <cstdlib>
 #include <cstring>
 #include <map>
+#include <cstdio>
 #include <string>
 
 namespace g4a::settings_ui {
@@ -478,9 +479,47 @@ void text_setting(const char* key, const char* hint) {
     if (reset_arrow(key, !get(key).empty(), "")) b.loaded = false;
 }
 
+// Updates (core/update.hpp): the updater's state through the Update.* keys of the settings access, its actions
+// (install, skip, check again) through set. The version texts come from GitHub's release tags (v1.13.2).
+void updates(float s) {
+    section(tr(Text::SecUpdates), s);
+    const std::string state = get("Update.State", "off"), version = get("Update.Version"),
+                      current = get("Update.Current"), error = get("Update.Error");
+    char line[640];
+    if (state == "checking") {
+        ImGui::TextDisabled("%s", tr(Text::UpdateChecking));
+    } else if (state == "uptodate") {
+        std::snprintf(line, sizeof line, tr(Text::UpToDate), current.c_str());
+        ImGui::TextDisabled("%s", line);
+    } else if (state == "available") {
+        std::snprintf(line, sizeof line, tr(Text::UpdateAvailable), version.c_str(), current.c_str());
+        ImGui::TextWrapped("%s", line);
+        if (ImGui::Button(label_id(tr(Text::UpdateNow), "update_now").c_str())) set("Update.Install", "1");
+        tip(tr(Text::UpdateNowHelp));
+        ImGui::SameLine();
+        if (ImGui::Button(label_id(tr(Text::UpdateSkip), "update_skip").c_str())) set("Update.Skip", "1");
+    } else if (state == "installing") {
+        std::snprintf(line, sizeof line, tr(Text::UpdateInstalling), version.c_str());
+        ImGui::TextWrapped("%s", line);
+    } else if (state == "installed") {
+        std::snprintf(line, sizeof line, tr(Text::UpdateInstalled), version.c_str());
+        ImGui::TextWrapped("%s", line);
+    } else if (state == "failed") {
+        std::snprintf(line, sizeof line, tr(Text::UpdateFailed), error.c_str());
+        ImGui::TextWrapped("%s", line);
+        // A failed check is checked again; a failed install (the release is known) is installed again.
+        const bool check_failed = error.rfind("check:", 0) == 0 || version.empty();
+        if (ImGui::Button(label_id(tr(Text::UpdateRetry), "update_retry").c_str()))
+            set(check_failed ? "Update.Retry" : "Update.Install", "1");
+    }
+    checkbox(Text::UpdateCheck, "UpdateCheck", 1);
+    tip(keyed("UpdateCheck", Text::UpdateCheckHelp, true));
+}
+
 void widgets(float s) {
     // Defaults (the fallbacks) are StickCamera::Settings' own and the shipped Gyro4All.ini defaults, so a slider
     // shows exactly what the game runs with when the INI has no value.
+    updates(s);
     section(tr(Text::SecGyroOff), s);
     ImGui::AlignTextToFramePadding();
     ImGui::Text("%s", tr(Text::Buttons));

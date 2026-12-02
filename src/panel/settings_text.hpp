@@ -94,6 +94,19 @@ enum class Text : uint16_t {
     SecNotices,
     OnScreenNotices,
     NoticesHelp,
+    SecUpdates,
+    UpdateCheck,
+    UpdateCheckHelp,
+    UpdateChecking,
+    UpToDate,
+    UpdateAvailable,
+    UpdateNow,
+    UpdateNowHelp,
+    UpdateSkip,
+    UpdateInstalling,
+    UpdateInstalled,
+    UpdateFailed,
+    UpdateRetry,
     Count
 };
 
@@ -609,6 +622,68 @@ inline constexpr Row kRows[] = {
      {"Gyro4All's notices go to the log only.", "les notifications de Gyro4All vont seulement dans le journal.",
       "Hinweise von Gyro4All nur im Log.", "los avisos de Gyro4All solo van al registro.",
       "gli avvisi di Gyro4All vanno solo nel log.", "os avisos do Gyro4All vão só para o log."}},
+    {Text::SecUpdates, {"Updates", "Mises à jour", "Updates", "Actualizaciones", "Aggiornamenti", "Atualizações"}},
+    {Text::UpdateCheck,
+     {"Check for updates when a game starts", "Rechercher les mises à jour au lancement d'un jeu",
+      "Beim Spielstart nach Updates suchen", "Buscar actualizaciones al iniciar un juego",
+      "Cerca aggiornamenti all'avvio di un gioco", "Procurar atualizações ao iniciar um jogo"}},
+    {Text::UpdateCheckHelp,
+     {"asks GitHub for the latest Gyro4All release when a game starts. Nothing is downloaded until you click Update.",
+      "demande à GitHub la dernière version de Gyro4All au lancement d'un jeu. Rien n'est téléchargé avant un clic "
+      "sur Mettre à jour.",
+      "fragt beim Spielstart GitHub nach der neuesten Gyro4All-Version. Heruntergeladen wird erst nach einem Klick "
+      "auf Aktualisieren.",
+      "consulta a GitHub la última versión de Gyro4All al iniciar un juego. No se descarga nada hasta que pulses "
+      "Actualizar.",
+      "chiede a GitHub l'ultima versione di Gyro4All all'avvio di un gioco. Non viene scaricato nulla finché non fai "
+      "clic su Aggiorna.",
+      "consulta o GitHub pela versão mais recente do Gyro4All ao iniciar um jogo. Nada é baixado até você clicar em "
+      "Atualizar."}},
+    {Text::UpdateChecking,
+     {"Checking for updates...", "Recherche de mises à jour...", "Suche nach Updates...", "Buscando actualizaciones...",
+      "Ricerca di aggiornamenti...", "Procurando atualizações..."}},
+    {Text::UpToDate,
+     {"Gyro4All %s is up to date.", "Gyro4All %s est à jour.", "Gyro4All %s ist aktuell.",
+      "Gyro4All %s está actualizado.", "Gyro4All %s è aggiornato.", "O Gyro4All %s está atualizado."}},
+    {Text::UpdateAvailable,
+     {"Gyro4All %s is available (you have %s).", "Gyro4All %s est disponible (vous avez %s).",
+      "Gyro4All %s ist verfügbar (installiert: %s).", "Gyro4All %s está disponible (tienes %s).",
+      "Gyro4All %s è disponibile (hai %s).", "O Gyro4All %s está disponível (você tem %s)."}},
+    {Text::UpdateNow, {"Update", "Mettre à jour", "Aktualisieren", "Actualizar", "Aggiorna", "Atualizar"}},
+    {Text::UpdateNowHelp,
+     {"Downloads the release from GitHub, checks its checksum and replaces Gyro4All's files. Your settings stay;\n"
+      "changed profiles are kept in profiles\\backup-<version>. Restart the game to use the new version.",
+      "Télécharge la version depuis GitHub, vérifie sa somme de contrôle et remplace les fichiers de Gyro4All. Vos\n"
+      "réglages sont conservés ; les profils modifiés sont gardés dans profiles\\backup-<version>. Redémarrez le jeu\n"
+      "pour utiliser la nouvelle version.",
+      "Lädt die Version von GitHub herunter, prüft ihre Prüfsumme und ersetzt die Dateien von Gyro4All. Die\n"
+      "Einstellungen bleiben; geänderte Profile werden in profiles\\backup-<Version> aufbewahrt. Zum Verwenden der\n"
+      "neuen Version das Spiel neu starten.",
+      "Descarga la versión de GitHub, comprueba su suma de verificación y reemplaza los archivos de Gyro4All. Tus\n"
+      "ajustes se mantienen; los perfiles modificados se guardan en profiles\\backup-<versión>. Reinicia el juego\n"
+      "para usar la nueva versión.",
+      "Scarica la versione da GitHub, ne verifica il checksum e sostituisce i file di Gyro4All. Le impostazioni\n"
+      "restano; i profili modificati vengono conservati in profiles\\backup-<versione>. Riavvia il gioco per usare\n"
+      "la nuova versione.",
+      "Baixa a versão do GitHub, verifica a soma de verificação e substitui os arquivos do Gyro4All. Suas\n"
+      "configurações são mantidas; perfis alterados ficam em profiles\\backup-<versão>. Reinicie o jogo para usar\n"
+      "a nova versão."}},
+    {Text::UpdateSkip,
+     {"Skip this version", "Ignorer cette version", "Diese Version überspringen", "Omitir esta versión",
+      "Salta questa versione", "Pular esta versão"}},
+    {Text::UpdateInstalling,
+     {"Downloading and installing %s...", "Téléchargement et installation de %s...",
+      "%s wird heruntergeladen und installiert...", "Descargando e instalando %s...",
+      "Download e installazione di %s...", "Baixando e instalando %s..."}},
+    {Text::UpdateInstalled,
+     {"%s is installed. Restart the game to use it.", "%s est installé. Redémarrez le jeu pour l'utiliser.",
+      "%s ist installiert. Zum Verwenden das Spiel neu starten.", "%s está instalado. Reinicia el juego para usarlo.",
+      "%s è installato. Riavvia il gioco per usarlo.", "%s está instalado. Reinicie o jogo para usá-lo."}},
+    {Text::UpdateFailed,
+     {"Update failed: %s", "Échec de la mise à jour : %s", "Update fehlgeschlagen: %s", "Error al actualizar: %s",
+      "Aggiornamento non riuscito: %s", "Falha na atualização: %s"}},
+    {Text::UpdateRetry,
+     {"Try again", "Réessayer", "Erneut versuchen", "Reintentar", "Riprova", "Tentar novamente"}},
 };
 
 // Every Text has its row, in enum order, and no language is left empty.

@@ -7,6 +7,7 @@
 #include "panel_vk.hpp"
 #include "settings.hpp"
 #include "thread_value.hpp"
+#include "update.hpp"
 
 #include <gyro4all_panel.h>
 
@@ -48,15 +49,21 @@ std::wstring widen(const char* utf8) {
 }
 
 // The panel's get: the effective value (the game's profile wins over Gyro4All.ini, as at run time), utf-8.
+// Update.* keys are the updater's state, not settings (update.hpp).
 uint32_t settings_get(const char* key, char* out, uint32_t out_size) {
     if (!out || !out_size) return 0;
     out[0] = '\0';
-    const std::wstring wkey = widen(key);
-    std::wstring value;
-    if (!settings::read(settings::profile_path(), wkey.c_str(), value) &&
-        !settings::read(settings::settings_path(), wkey.c_str(), value))
-        return 0;
-    const std::string utf8 = narrow(value);
+    std::string utf8;
+    if (update::is_key(key)) {
+        if (!update::panel_get(key, utf8)) return 0;
+    } else {
+        const std::wstring wkey = widen(key);
+        std::wstring value;
+        if (!settings::read(settings::profile_path(), wkey.c_str(), value) &&
+            !settings::read(settings::settings_path(), wkey.c_str(), value))
+            return 0;
+        utf8 = narrow(value);
+    }
     const size_t n = std::min<size_t>(utf8.size(), out_size - 1);
     std::memcpy(out, utf8.data(), n);
     out[n] = '\0';
@@ -66,6 +73,10 @@ uint32_t settings_get(const char* key, char* out, uint32_t out_size) {
 // The panel's set: where the value in effect comes from. A key the game's profile sets (it wins over Gyro4All.ini,
 // as settings_get shows) is changed in the profile, in the section that holds it; else written to Gyro4All.ini.
 int32_t settings_set(const char* key, const char* value) {
+    if (update::is_key(key)) {  // the updater's actions (update.hpp)
+        update::panel_set(key, value);
+        return G4A_OK;
+    }
     const std::wstring wkey = widen(key), wvalue = widen(value);
     const std::wstring& profile = settings::profile_path();
     for (const wchar_t* section : {settings::kSection, settings::kLegacySection}) {
