@@ -280,23 +280,61 @@ void make_dirs(const std::wstring& dir, size_t from) {
     CreateDirectoryW(dir.c_str(), nullptr);
 }
 
+// dir with everything in it: files first, then each folder after its contents (empty ones too).
 void delete_tree(const std::wstring& dir) {
-    std::vector<std::wstring> files;
-    list_files(dir, L"", files);
-    for (const std::wstring& f : files) {
-        SetFileAttributesW((dir + L"\\" + f).c_str(), FILE_ATTRIBUTE_NORMAL);
-        DeleteFileW((dir + L"\\" + f).c_str());
+    WIN32_FIND_DATAW fd;
+    HANDLE h = FindFirstFileW((dir + L"\\*").c_str(), &fd);
+    if (h != INVALID_HANDLE_VALUE) {
+        do {
+            const std::wstring name = fd.cFileName, path = dir + L"\\" + name;
+            if (name == L"." || name == L"..") continue;
+            if (fd.dwFileAttributes & FILE_ATTRIBUTE_REPARSE_POINT) {  // a link: removed, never followed
+                if (fd.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) RemoveDirectoryW(path.c_str());
+                else DeleteFileW(path.c_str());
+            } else if (fd.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) {
+                delete_tree(path);
+            } else {
+                SetFileAttributesW(path.c_str(), FILE_ATTRIBUTE_NORMAL);
+                DeleteFileW(path.c_str());
+            }
+        } while (FindNextFileW(h, &fd));
+        FindClose(h);
     }
-    // Folders, deepest first: their paths are prefixes of the files' paths.
-    std::vector<std::wstring> dirs;
-    for (const std::wstring& f : files)
-        for (size_t p = f.find(L'\\'); p != std::wstring::npos; p = f.find(L'\\', p + 1)) dirs.push_back(f.substr(0, p));
-    std::sort(dirs.begin(), dirs.end(), [](const std::wstring& a, const std::wstring& b) { return a.size() > b.size(); });
-    for (const std::wstring& d : dirs) RemoveDirectoryW((dir + L"\\" + d).c_str());
     RemoveDirectoryW(dir.c_str());
 }
 
+// Text files (profiles, readme, licenses) compare without their CRs: the release zip and a deploy from a git checkout
+// can differ in line ends only, which is no change (it backed up and replaced every profile once).
+bool is_text(const std::wstring& path) {
+    return ends_with(path, L".ini") || ends_with(path, L".md") || ends_with(path, L".txt");
+}
+
+std::string read_without_cr(const std::wstring& path, bool& ok) {
+    std::string out;
+    ok = false;
+    HANDLE f = CreateFileW(path.c_str(), GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_DELETE, nullptr, OPEN_EXISTING, 0, nullptr);
+    if (f == INVALID_HANDLE_VALUE) return out;
+    LARGE_INTEGER size{};
+    if (GetFileSizeEx(f, &size) && size.QuadPart < (16 << 20)) {
+        std::string data(size_t(size.QuadPart), '\0');
+        DWORD got = 0;
+        if (data.empty() || (ReadFile(f, data.data(), DWORD(data.size()), &got, nullptr) && got == data.size())) {
+            out.reserve(data.size());
+            for (char c : data)
+                if (c != '\r') out += c;
+            ok = true;
+        }
+    }
+    CloseHandle(f);
+    return out;
+}
+
 bool same_file(const std::wstring& a, const std::wstring& b) {
+    if (is_text(a)) {
+        bool ok_a = false, ok_b = false;
+        const std::string ta = read_without_cr(a, ok_a), tb = read_without_cr(b, ok_b);
+        return ok_a && ok_b && ta == tb;
+    }
     HANDLE fa = CreateFileW(a.c_str(), GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_DELETE, nullptr, OPEN_EXISTING, 0, nullptr);
     if (fa == INVALID_HANDLE_VALUE) return false;
     HANDLE fb = CreateFileW(b.c_str(), GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_DELETE, nullptr, OPEN_EXISTING, 0, nullptr);
@@ -527,8 +565,13 @@ void install() {
         ++replaced;
     }
     delete_tree(stage);
-    log("update: %s installed (%d files replaced, %d changed profiles kept in %s): restart the game to use it",
-        version.c_str(), replaced, backed_up, narrow(backup_dir).c_str());
+    // The set-aside files nothing has open go now; the DLLs in use stay until the next start (clean_up).
+    int waiting = 0;
+    for (const Move& m : moves)
+        if (m.had_old && !DeleteFileW((m.target + kOld).c_str())) ++waiting;
+    log("update: %s installed (%d files replaced, %d changed profiles kept in %s; %d files in use deleted at the next "
+        "start): restart the game to use it",
+        version.c_str(), replaced, backed_up, backed_up ? narrow(backup_dir).c_str() : "-", waiting);
     set_state("installed");
     notify::show(L"Gyro4All " + widen(version) + L" is installed.\nRestart the game to use it.", 10);
 }
